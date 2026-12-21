@@ -3,10 +3,12 @@ package fr.cuma.connect.materiel
 import fr.cuma.connect.common.GlobalExceptionHandler
 import fr.cuma.connect.common.NotFoundException
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
@@ -45,6 +47,23 @@ class MaterielControllerTest @Autowired constructor(private val mockMvc: MockMvc
 
         mockMvc.perform(get("/api/materiels/99"))
             .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `traduit une violation de contrainte en 409`() {
+        whenever(service.creer(any())).thenThrow(DataIntegrityViolationException("contrainte d'exclusion"))
+
+        mockMvc.perform(
+            post("/api/materiels")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"nom":"Tracteur","categorie":"Traction","uniteCompteur":"HEURE"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(
+                jsonPath("$.detail").value(
+                    "La demande entre en conflit avec une ressource existante (par exemple un matériel déjà réservé sur ce créneau).",
+                ),
+            )
     }
 
     @Test
